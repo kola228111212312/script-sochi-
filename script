@@ -1,0 +1,446 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+
+-- Защита от дублирования интерфейса при перезапусках
+if CoreGui:FindFirstChild("BRUX_SOFT_HUB_GUI") then CoreGui.BRUX_SOFT_HUB_GUI:Destroy() end
+
+_G.SpeedLimit = 180   
+_G.BoostPower = 20    
+_G.BrakePower = 30    
+_G.HackEnabled = true
+
+local SpeedConnection
+local ToggleConnection 
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BRUX_SOFT_HUB_GUI"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+-- ПЛАВНОЕ ПРИВЕТСТВИЕ
+local WelcomeLabel = Instance.new("TextLabel")
+WelcomeLabel.Size = UDim2.new(0, 500, 0, 100)
+WelcomeLabel.Position = UDim2.new(0.5, -250, 0.45, -50)
+WelcomeLabel.BackgroundTransparency = 1
+WelcomeLabel.Text = "Здравствуйте\\Hello"
+WelcomeLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
+WelcomeLabel.Font = Enum.Font.GothamBold
+WelcomeLabel.TextSize = 40
+WelcomeLabel.TextTransparency = 1
+WelcomeLabel.Parent = ScreenGui
+
+local UIStroke = Instance.new("UIStroke", WelcomeLabel)
+UIStroke.Color = Color3.fromRGB(60, 60, 65)
+UIStroke.Thickness = 2
+UIStroke.Transparency = 1
+
+TweenService:Create(WelcomeLabel, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
+TweenService:Create(UIStroke, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0.2}):Play()
+
+task.wait(2.5)
+
+local FadeTween1 = TweenService:Create(WelcomeLabel, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {TextTransparency = 1})
+local FadeTween2 = TweenService:Create(UIStroke, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Transparency = 1})
+FadeTween1:Play()
+FadeTween2:Play()
+FadeTween1.Completed:Connect(function() WelcomeLabel:Destroy() end)
+
+-- СОЗДАНИЕ ГЛАВНОГО ОКНА МЕНЮ (С жесткой фиксацией фокуса)
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 330, 0, 240)
+MainFrame.Position = UDim2.new(0.05, 0, 0.3, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Selectable = true
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local FrameStroke = Instance.new("UIStroke", MainFrame)
+FrameStroke.Color = Color3.fromRGB(35, 35, 35)
+FrameStroke.Thickness = 1.5
+-- ШАПКА ХАБА С НАЗВАНИЕМ "BRUX SOFT HUB"
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.Text = "   BRUX SOFT HUB"
+Title.TextColor3 = Color3.fromRGB(240, 240, 240)
+Title.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+Title.BorderSizePixel = 0
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.Active = true
+Title.Selectable = true
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Instance.new("UICorner", Title).CornerRadius = UDim.new(0, 12)
+
+-- БЕЗОТКАЗНЫЙ И ПЛАВНЫЙ СИНХРОННЫЙ ДРАГГИНГ С ПРИНУДИТЕЛЬНОЙ АКТИВАЦИЕЙ
+local dragStart, startPos
+local dragging = false
+
+local function initDrag(input)
+    dragging = true
+    dragStart = input.Position
+    startPos = MainFrame.Position
+    input.Changed:Connect(function()
+        if input.UserInputState == Enum.UserInputState.End then
+            dragging = false
+        end
+    end)
+end
+
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        initDrag(input)
+    end
+end)
+
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        initDrag(input)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        TweenService:Create(MainFrame, TweenInfo.new(0.05, Enum.EasingStyle.Out, Enum.EasingDirection.Quad), {
+            Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        }):Play()
+    end
+end)
+
+local Line = Instance.new("Frame", MainFrame)
+Line.Size = UDim2.new(1, 0, 0, 1)
+Line.Position = UDim2.new(0, 0, 0, 44)
+Line.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+
+local CloseBtn = Instance.new("TextButton", MainFrame)
+CloseBtn.Size = UDim2.new(0, 26, 0, 26)
+CloseBtn.Position = UDim2.new(1, -33, 0, 9)
+CloseBtn.Text = "×"
+CloseBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+CloseBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 18
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    _G.HackEnabled = false
+    if SpeedConnection then SpeedConnection:Disconnect() SpeedConnection = nil end
+    if ToggleConnection then ToggleConnection:Disconnect() ToggleConnection = nil end 
+    ScreenGui:Destroy()
+end)
+
+-- ПЕРЕТАСКИВАЕМАЯ КНОПКА СКРЫТИЯ НА ЭКРАНЕ "Open Menu"
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Size = UDim2.new(0, 110, 0, 35)
+ToggleButton.Position = UDim2.new(0.05, 0, 0.15, 0)
+ToggleButton.Text = "Open Menu"
+ToggleButton.TextColor3 = Color3.fromRGB(240, 240, 240)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.TextSize = 11
+ToggleButton.Parent = ScreenGui
+Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(0, 8)
+local BtnStroke = Instance.new("UIStroke", ToggleButton)
+BtnStroke.Color = Color3.fromRGB(150, 155, 160)
+BtnStroke.Thickness = 1.2
+
+local tDragging, tDragInput, tDragStart, tStartPos
+local function updateBtn(input)
+    local delta = input.Position - tDragStart
+    ToggleButton.Position = UDim2.new(tStartPos.X.Scale, tStartPos.X.Offset + delta.X, tStartPos.Y.Scale, tStartPos.Y.Offset + delta.Y)
+end
+ToggleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        tDragging = true tDragStart = input.Position tStartPos = ToggleButton.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then tDragging = false end end)
+    end
+end)
+ToggleButton.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then tDragInput = input end end)
+UserInputService.InputChanged:Connect(function(input) if input == tDragInput and tDragging then updateBtn(input) end end)
+
+-- КОНТЕЙНЕРЫ ДЛЯ ВКЛАДОК
+local SpeedTabFrame = Instance.new("Frame", MainFrame)
+SpeedTabFrame.Size = UDim2.new(1, 0, 1, -85)
+SpeedTabFrame.Position = UDim2.new(0, 0, 0, 85)
+SpeedTabFrame.BackgroundTransparency = 1
+
+local JobTabFrame = Instance.new("Frame", MainFrame)
+JobTabFrame.Size = UDim2.new(1, 0, 1, -85)
+JobTabFrame.Position = UDim2.new(0, 0, 0, 85)
+JobTabFrame.BackgroundTransparency = 1
+JobTabFrame.Visible = false
+
+-- КНОПКИ ВКЛАДОК: "SPEEDHACK" И "Car Thief"
+local SpeedTabBtn = Instance.new("TextButton", MainFrame)
+SpeedTabBtn.Size = UDim2.new(0, 140, 0, 30)
+SpeedTabBtn.Position = UDim2.new(0, 20, 0, 50)
+SpeedTabBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+SpeedTabBtn.Text = "SPEEDHACK"
+SpeedTabBtn.TextColor3 = Color3.fromRGB(240, 240, 240)
+SpeedTabBtn.Font = Enum.Font.GothamBold
+SpeedTabBtn.TextSize = 12
+Instance.new("UICorner", SpeedTabBtn).CornerRadius = UDim.new(0, 6)
+
+local JobTabBtn = Instance.new("TextButton", MainFrame)
+JobTabBtn.Size = UDim2.new(0, 140, 0, 30)
+JobTabBtn.Position = UDim2.new(0, 170, 0, 50)
+JobTabBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+JobTabBtn.Text = "Car Thief"
+JobTabBtn.TextColor3 = Color3.fromRGB(140, 140, 140)
+JobTabBtn.Font = Enum.Font.GothamBold
+JobTabBtn.TextSize = 12
+Instance.new("UICorner", JobTabBtn).CornerRadius = UDim.new(0, 6)
+
+local currentTabHeight = 240
+local menuVisible = true
+
+local function toggleMenu()
+    menuVisible = not menuVisible
+    if not menuVisible then
+        local t = TweenService:Create(MainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {Size = UDim2.new(0,330,0,0)})
+        t:Play()
+        t.Completed:Connect(function() if not menuVisible then MainFrame.Visible = false end end)
+    else
+        MainFrame.Visible = true
+        TweenService:Create(MainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {Size = UDim2.new(0,330,0,currentTabHeight)}):Play()
+    end
+end
+
+ToggleButton.MouseButton1Click:Connect(toggleMenu)
+ToggleConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end 
+    if input.KeyCode == Enum.KeyCode.K then toggleMenu() end
+end)
+
+local function switchTab(tabName)
+    if tabName == "Speed" then
+        JobTabFrame.Visible = false
+        SpeedTabFrame.Visible = true
+        TweenService:Create(SpeedTabBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = Color3.fromRGB(30, 30, 30), TextColor3 = Color3.fromRGB(240, 240, 240)}):Play()
+        TweenService:Create(JobTabBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = Color3.fromRGB(20, 20, 20), TextColor3 = Color3.fromRGB(140, 140, 140)}):Play()
+        currentTabHeight = 240
+        if menuVisible then TweenService:Create(MainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 330, 0, 240)}):Play() end
+    elseif tabName == "Job" then
+        SpeedTabFrame.Visible = false
+        JobTabFrame.Visible = true
+        TweenService:Create(JobTabBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = Color3.fromRGB(30, 30, 30), TextColor3 = Color3.fromRGB(240, 240, 240)}):Play()
+        TweenService:Create(SpeedTabBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = Color3.fromRGB(20, 20, 20), TextColor3 = Color3.fromRGB(140, 140, 140)}):Play()
+        currentTabHeight = 230 
+        if menuVisible then TweenService:Create(MainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 330, 0, 230)}):Play() end
+    end
+end
+
+SpeedTabBtn.MouseButton1Click:Connect(function() switchTab("Speed") end)
+JobTabBtn.MouseButton1Click:Connect(function() switchTab("Job") end)
+-- ========================================================
+-- ФУНКЦИОНАЛ ВКЛАДКИ SPEEDHACK
+-- ========================================================
+local function createSlider(text, min, max, default, posY, callback)
+    local Label = Instance.new("TextLabel", SpeedTabFrame)
+    Label.Size = UDim2.new(1, -40, 0, 20)
+    Label.Position = UDim2.new(0, 20, 0, posY)
+    Label.Text = text .. ": " .. default
+    Label.TextColor3 = Color3.fromRGB(170, 170, 170)
+    Label.BackgroundTransparency = 1
+    Label.Font = Enum.Font.GothamMedium
+    Label.TextSize = 12
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+
+    local Track = Instance.new("Frame", SpeedTabFrame)
+    Track.Size = UDim2.new(1, -40, 0, 4)
+    Track.Position = UDim2.new(0, 20, 0, posY + 21)
+    Track.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+    Instance.new("UICorner", Track).CornerRadius = UDim.new(0, 2)
+
+    local Button = Instance.new("TextButton", Track)
+    Button.Size = UDim2.new(0, 12, 0, 12)
+    local startPerc = (default - min) / (max - min)
+    Button.Position = UDim2.new(startPerc, -6, 0.5, -6)
+    Button.BackgroundColor3 = Color3.fromHSV(0.6 + (startPerc * 0.15), 0.8, 0.9)
+    Button.Text = ""
+    Instance.new("UICorner", Button).CornerRadius = UDim.new(1, 0)
+
+    local sliderDragging = false
+    Button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then sliderDragging = true end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then sliderDragging = false end
+    end)
+
+    RunService.Heartbeat:Connect(function()
+        if sliderDragging then
+            local mousePos = UserInputService:GetMouseLocation().X
+            local trackPos = Track.AbsolutePosition.X
+            local trackWidth = Track.AbsoluteSize.X
+            local percentage = math.clamp((mousePos - trackPos) / trackWidth, 0, 1)
+            
+            Button.Position = UDim2.new(percentage, -6, 0.5, -6)
+            Button.BackgroundColor3 = Color3.fromHSV(0.6 + (percentage * 0.18), 0.8, 0.9)
+            
+            local val = math.floor(min + (percentage * (max - min)))
+            Label.Text = text .. ": " .. val
+            callback(val)
+        end
+    end)
+end
+
+createSlider("Boost Car", 1, 100, _G.BoostPower, 10, function(v) _G.BoostPower = v end)
+createSlider("Speed Limit", 40, 500, _G.SpeedLimit, 60, function(v) _G.SpeedLimit = v end)
+createSlider("Brake", 1, 100, _G.BrakePower, 110, function(v) _G.BrakePower = v end)
+
+SpeedConnection = RunService.Stepped:Connect(function()
+    if not _G.HackEnabled then return end
+    local character = LocalPlayer.Character
+    if character and character:FindFirstChildWhichIsA("Humanoid") then
+        local seat = character:FindFirstChildWhichIsA("Humanoid").SeatPart
+        if seat and seat:IsA("VehicleSeat") then
+            local currentVel = seat.AssemblyLinearVelocity
+            local horizontalVel = Vector3.new(currentVel.X, 0, currentVel.Z)
+            local currentSpeedKMH = horizontalVel.Magnitude * 3.6 / 2.5
+            local forwardVector = seat.CFrame.LookVector
+            local flatForward = Vector3.new(forwardVector.X, 0, forwardVector.Z).Unit
+
+            local isAccelerating = UserInputService:IsKeyDown(Enum.KeyCode.W) or (seat.Throttle > 0)
+            local isBraking = UserInputService:IsKeyDown(Enum.KeyCode.S) or (seat.Throttle < 0)
+
+            if isAccelerating then
+                if currentSpeedKMH < _G.SpeedLimit then
+                    local speedAdd = (_G.BoostPower * 0.12)
+                    local newVel = currentVel + (flatForward * speedAdd)
+                    seat.AssemblyLinearVelocity = Vector3.new(newVel.X, currentVel.Y, newVel.Z)
+                else
+                    local cappedVel = flatForward * (_G.SpeedLimit * 2.5 / 3.6)
+                    seat.AssemblyLinearVelocity = Vector3.new(cappedVel.X, currentVel.Y, cappedVel.Z)
+                end
+            elseif isBraking then
+                if horizontalVel.Magnitude > 2 then
+                    local brakeMultiplier = _G.BrakePower * 0.08
+                    local brakingForce = horizontalVel.Unit * brakeMultiplier
+                    local newVel = currentVel - brakingForce
+                    seat.AssemblyLinearVelocity = Vector3.new(newVel.X, currentVel.Y, newVel.Z)
+                else
+                    seat.AssemblyLinearVelocity = Vector3.new(0, currentVel.Y, 0)
+                end
+            end
+        end
+    end
+end)
+
+-- ========================================================
+-- ФУНКЦИОНАЛ ВКЛАДКИ CAR THIEF
+-- ========================================================
+local NameBox = Instance.new("TextBox", JobTabFrame)
+NameBox.Size = UDim2.new(1, -40, 0, 30)
+NameBox.Position = UDim2.new(0, 20, 0, 15)
+NameBox.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+NameBox.Text = "Nickname"
+NameBox.TextColor3 = Color3.fromRGB(220, 220, 220)
+NameBox.Font = Enum.Font.GothamMedium
+NameBox.TextSize = 11
+NameBox.ClearTextOnFocus = true
+Instance.new("UICorner", NameBox).CornerRadius = UDim.new(0, 6)
+local BoxStroke = Instance.new("UIStroke", NameBox)
+BoxStroke.Color = Color3.fromRGB(50, 50, 50)
+BoxStroke.Thickness = 1
+
+local jobBtnCount = 0
+local function createJobBtn(txt, cb)
+    local B = Instance.new("TextButton", JobTabFrame)
+    B.Size = UDim2.new(1, -40, 0, 34) 
+    B.Position = UDim2.new(0, 20, 0, 60 + (jobBtnCount * 42)) 
+    B.BackgroundColor3 = Color3.fromRGB(32, 32, 32)
+    B.Text = txt
+    B.TextColor3 = Color3.fromRGB(255, 255, 255)
+    B.Font = Enum.Font.GothamBold
+    B.TextSize = 11
+    Instance.new("UICorner", B).CornerRadius = UDim.new(0, 6)
+    
+    local BtnHighlight = Instance.new("UIStroke", B)
+    BtnHighlight.Color = Color3.fromRGB(55, 55, 55)
+    BtnHighlight.Thickness = 1
+    
+    B.MouseEnter:Connect(function() TweenService:Create(B, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = Color3.fromRGB(42, 42, 42)}):Play() end)
+    B.MouseLeave:Connect(function() TweenService:Create(B, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = Color3.fromRGB(32, 32, 32)}):Play() end)
+    
+    B.MouseButton1Click:Connect(cb)
+    jobBtnCount = jobBtnCount + 1
+end
+
+createJobBtn("TP to Job", function()
+    for _, o in pairs(workspace:GetDescendants()) do
+        if o.Name:lower():find("thief") or o.Name:lower():find("угон") then 
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame = o:GetPivot() + Vector3.new(0, 3, 0)
+            end
+            break 
+        end
+    end
+end)
+
+createJobBtn("TP to Vehicle", function()
+    for _, o in pairs(LocalPlayer.PlayerGui:GetDescendants()) do
+        if o:IsA("TextButton") and (o.Text:upper():find("FIND") or o.Name:lower():find("find")) then
+            o:Activate()
+            task.wait(0.3)
+            break
+        end
+    end
+
+    local enteredName = NameBox.Text:lower()
+    if enteredName == "" or enteredName == "nickname" then return end
+
+    local targetVehicle = nil
+    local gameCoreCars = workspace:FindFirstChild("GameCore") and workspace.GameCore:FindFirstChild("Cars")
+    if gameCoreCars then
+        for _, car in pairs(gameCoreCars:GetChildren()) do
+            if car.Name:lower():find(enteredName) then targetVehicle = car break end
+        end
+    end
+
+    if targetVehicle and LocalPlayer.Character then
+        local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local hum = LocalPlayer.Character:FindFirstChild("Humanoid")
+        local seat = targetVehicle:FindFirstChildWhichIsA("VehicleSeat")
+        if hrp and hum and seat then
+            LocalPlayer:RequestStreamAroundAsync(seat.Position)
+            task.wait(0.1)
+            hrp.CFrame = seat.CFrame
+            task.wait(0.1)
+            seat:Sit(hum)
+        end
+    end
+end)
+-- УЛЬТРА-ФИКС ДРАГГИНГА ДЛЯ ЛЮБЫХ ИНЖЕКТОРОВ (ВСТАВИТЬ В САМЫЙ КОНЕЦ СКРИПТА)
+local isDragging = false
+local dragOffset = Vector2.new(0, 0)
+
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = true
+        local mousePos = UserInputService:GetMouseLocation()
+        local framePos = MainFrame.AbsolutePosition
+        dragOffset = Vector2.new(mousePos.X - framePos.X, mousePos.Y - framePos.Y)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = false
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    if isDragging then
+        local mousePos = UserInputService:GetMouseLocation()
+        -- Мгновенно выставляем позицию фрейма по координатам мыши без использования Tween
+        MainFrame.Position = UDim2.new(0, mousePos.X - dragOffset.X, 0, mousePos.Y - dragOffset.Y)
+    end
+end)
